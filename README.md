@@ -77,6 +77,24 @@ Auras:
 	Devotion Aura(48942)
 ```
 
+## Install
+
+1. Put this folder in `modules/` of your AzerothCore source, re-run CMake and build (the loader is
+   `src/mod_temucraft_issues_loader.cpp`).
+2. The SQL in `data/sql/` is applied by the worldserver on its next start and is safe to run again:
+   `mod_temucraft_issue_status` (characters, `CREATE TABLE IF NOT EXISTS`) and the RBAC permissions (auth: only this
+   module's own rows 104201-104249 and their links are replaced).
+3. Copy `conf/mod-temucraft-issues.conf.dist` to `configs/modules/mod-temucraft-issues.conf`; on Live set
+   `Temucraft.Issues.Enable = 1` to turn reporting on (the PTR reads `Temucraft.PTR.Enable` from mod-temucraft-ptr's
+   config). Needs the Temucraft client 1.6.0 or later for the button and the hints.
+
+## Addon messages (prefix `TIR`)
+
+Whispered to oneself (`AddonChannel = 1`, the default). The client sends `HELLO` (after login); the server answers
+`STATE~<on 0/1>~<button 0/1>` (also sent at login). After each CMSG_BUG it answers `ACK~<report id>`,
+`RATE~<seconds to wait>` or `ERR` (unreadable packet, or a JSON over 8000 bytes). `OFF` is understood by the client
+but not sent: with reporting off the report goes to the core's own handler and gets no answer.
+
 ## GM commands
 
 | Command | Permission | What |
