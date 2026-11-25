@@ -1,0 +1,48 @@
+[worldserver]
+
+########################################
+# mod-temucraft-issues
+########################################
+#
+#    Temucraft.Issues.Enable
+#        Description: Players can send reports with the Issue Reporter (button, menu and the tooltip key of the
+#                     Temucraft client). Always on when this worldserver is the PTR (Temucraft.PTR.Enable = 1 in
+#                     mod-temucraft-ptr.conf); this key is for Live. Off: the button is hidden and a CMSG_BUG goes
+#                     to the core's own handler as before.
+#        Default:     0
+
+Temucraft.Issues.Enable = 0
+
+#
+#    Temucraft.Issues.ShowButton
+#        Description: Show the Issue Reporter button (above the action bars) while reporting is on. 0 = only the
+#                     tooltip key (F6) and /issue.
+#        Default:     1
+
+Temucraft.Issues.ShowButton = 1
+
+#
+#    Temucraft.Issues.RateLimit.Count
+#    Temucraft.Issues.RateLimit.Seconds
+#        Description: At most Count reports per account in Seconds (GMs are not limited). 0 = no limit.
+#        Default:     5, 600
+
+Temucraft.Issues.RateLimit.Count = 5
+Temucraft.Issues.RateLimit.Seconds = 600
+
+#
+#    Temucraft.Issues.Discord
+#        Description: Post each new report on Discord through mod-chat-transmitter's event queue
+#                     (characters table chat_transmitter_event_queue; the bot picks the channel with
+#                     channels.default.notifications.<Source> in its config.json, or its default channel).
+#                     Needs mod-chat-transmitter's SQL; without the table nothing is posted.
+#        Default:     0
+
+Temucraft.Issues.Discord = 0
+
+#
+#    Temucraft.Issues.Discord.Source
+#        Description: The event queue's source name for the reports.
+#        Default:     "issues"
+
+Temucraft.Issues.Discord.Source = "issues"
