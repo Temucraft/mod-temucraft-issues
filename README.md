@@ -127,7 +127,9 @@ mod-chat-transmitter's table nothing is posted (a warning at startup when the se
 - The whole CMSG_BUG must stay under 10240 bytes or the core drops the connection; the client keeps the JSON under
   5000 bytes (it drops the addon lists, equipment and talents first, then shortens the text) and the server refuses a
   JSON over 8000.
-- Reports are stored with an explicit id (`MAX(id) + 1`, read on the world thread before each insert). Anything else
-  inserting into `bugreport` while reporting is on could collide; nothing in Temucraft does.
+- Reports are stored with an explicit id, counted on in memory from `MAX(id)` (read at startup and when `.reload config`
+  turns reporting on). The insert is an asynchronous transaction (the report and its status row), so the world thread
+  never waits on it. Anything else inserting into `bugreport` while reporting is on could collide (that insert would
+  fail and show in the DB error log); nothing in Temucraft does.
 - The JSON is read with a small `"key" : "value"` reader for the GM commands; values must be strings (FeedbackUI writes
   every value as one).

@@ -262,7 +262,8 @@ namespace
         return std::max<uint32>(1, times.front() + cfg.rateSeconds - now);
     }
 
-    // the newest id in bugreport (or ours, while our last insert may still be on its way)
+    // the newest id in bugreport (or ours, while our last insert may still be on its way). Read at startup and when
+    // a config reload turns reporting on (the core's own handler may have added rows while it was off)
     void LoadLastId()
     {
         if (QueryResult r = CharacterDatabase.Query("SELECT MAX(`id`) FROM `bugreport`"))
@@ -270,9 +271,9 @@ namespace
                 sLastId = std::max(sLastId, r->Fetch()[0].Get<uint32>());
     }
 
+    // no database read here: the id is counted on from the last one we know
     uint32 NextId()
     {
-        LoadLastId();
         return ++sLastId;
     }
 
@@ -356,9 +357,13 @@ namespace
         std::string typeEsc = type, contentEsc = content;
         CharacterDatabase.EscapeString(typeEsc);
         CharacterDatabase.EscapeString(contentEsc);
-        CharacterDatabase.DirectExecute("INSERT INTO `bugreport` (`id`, `type`, `content`) VALUES ({}, '{}', '{}')", id, typeEsc, contentEsc);
-        CharacterDatabase.Execute("REPLACE INTO `mod_temucraft_issue_status` (`report_id`, `account`, `guid`, `realm`, `category`, `status`) VALUES ({}, {}, {}, {}, '{}', 1)",
+        // one asynchronous transaction: the world thread doesn't wait for the database, and the report and its status
+        // row go in together
+        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+        trans->Append("INSERT INTO `bugreport` (`id`, `type`, `content`) VALUES ({}, '{}', '{}')", id, typeEsc, contentEsc);
+        trans->Append("REPLACE INTO `mod_temucraft_issue_status` (`report_id`, `account`, `guid`, `realm`, `category`, `status`) VALUES ({}, {}, {}, {}, '{}', 1)",
             id, session->GetAccountId(), player->GetGUID().GetCounter(), realm.Id.Realm, category);
+        CharacterDatabase.CommitTransaction(trans);
 
         sSent[session->GetAccountId()].push_back(uint32(GameTime::GetGameTime().count()));
         TemucraftAddonSend(player, PREFIX, Acore::StringFormat("ACK~{}", id));
@@ -445,8 +450,12 @@ namespace
         constexpr size_t STEP = 200;
         if (text.empty())
             return;
-        for (size_t at = 0; at < text.size(); at += STEP)
-            handler->PSendSysMessage("{}{}", at ? "    " : head, text.substr(at, STEP));
+        bool first = true;
+        for (std::string const& piece : TemucraftUtf8Pieces(text, STEP))
+        {
+            handler->PSendSysMessage("{}{}", first ? head : "    ", piece);
+            first = false;
+        }
     }
 }
 
@@ -487,7 +496,13 @@ class TemucraftIssues_World : public WorldScript
 public:
     TemucraftIssues_World() : WorldScript("TemucraftIssues_World", { WORLDHOOK_ON_AFTER_CONFIG_LOAD, WORLDHOOK_ON_STARTUP }) { }
 
-    void OnAfterConfigLoad(bool /*reload*/) override { LoadConfig(); }
+    void OnAfterConfigLoad(bool reload) override
+    {
+        LoadConfig();
+        // reporting may have been off (the core's handler stores reports then): catch up on the newest id once
+        if (reload && On())
+            LoadLastId();
+    }
 
     void OnStartup() override
     {
